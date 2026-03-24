@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Friend Match 💖</title>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    body { font-family: Arial; text-align: center; background: #ffe6ea; }
+    .box { background: white; padding: 20px; margin: 20px auto; width: 350px; border-radius: 10px; }
+    button { padding: 10px; width: 100%; background: #ff4d6d; color: white; border: none; cursor: pointer; }
+    .question { text-align: left; margin-bottom: 10px; }
+  </style>
+</head>
+
+<body>
+
+<div class="box" id="startBox">
+  <h2>Start 💖</h2>
+  <input id="username" placeholder="Name"><br><br>
+  <select id="gender">
+    <option value="">Gender</option>
+    <option value="boy">Boy</option>
+    <option value="girl">Girl</option>
+  </select><br><br>
+  <button onclick="startQuiz()">Start</button>
+</div>
+
+<div class="box" id="quizBox" style="display:none;">
+  <h3>Questions</h3>
+  <form id="quizForm"></form>
+  <div id="extra"></div>
+  <button type="button" onclick="submitQuiz()">Submit</button>
+</div>
+
+<div class="box" id="resultBox" style="display:none;">
+  <h2>Result 💘</h2>
+  <p id="result"></p>
+</div>
+
+<script>
+
+// 🔥 PASTE YOUR FIREBASE CONFIG HERE
+const firebaseConfig = {
+  apiKey: "XXXX",
+  authDomain: "XXXX",
+  projectId: "XXXX",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+let currentUser = "";
+let currentGender = "";
+
+let people = ["Yuvika Sharma","Mayra Gupta","Myra Sharad","Biraaj Dabas","Aarav Kapoor"];
+
+let genders = {
+"Yuvika Sharma":"girl","Mayra Gupta":"girl","Myra Sharad":"girl",
+"Biraaj Dabas":"boy","Aarav Kapoor":"boy"
+};
+
+let questions = [
+"Do you like parties?","Are you emotional?","Do you like texting?",
+"Do you believe in love?","Are you outgoing?",
+"Do you like surprises?","Do you enjoy deep talks?",
+"Do you get jealous?","Do you like attention?",
+"Do you forgive easily?","Do you like movies?",
+"Are you confident?","Do you like adventure?",
+"Do you plan dates?","Long term?",
+"Do you like compliments?","Express feelings?",
+"Like cute gestures?","Believe in commitment?",
+"Romantic?"
+];
+
+function startQuiz(){
+  currentUser = document.getElementById("username").value.trim();
+  currentGender = document.getElementById("gender").value;
+
+  if(!currentUser || !currentGender){
+    alert("Enter name + gender");
+    return;
+  }
+
+  document.getElementById("startBox").style.display="none";
+  document.getElementById("quizBox").style.display="block";
+
+  let form = document.getElementById("quizForm");
+  form.innerHTML="";
+
+  questions.forEach((q,i)=>{
+    form.innerHTML += `
+      <div class="question">
+      ${i+1}. ${q}<br>
+      <input type="radio" name="q${i}" value="1"> Yes
+      <input type="radio" name="q${i}" value="0"> No
+      </div>
+    `;
+  });
+
+  let opposite = people.filter(p=>genders[p]!==currentGender);
+
+  document.getElementById("extra").innerHTML = `
+    <p>Personality:</p>
+    ${opposite.map(p=>`<input type="radio" name="p" value="${p}">${p}<br>`).join("")}
+
+    <p>Looks:</p>
+    ${opposite.map(p=>`<input type="radio" name="l" value="${p}">${p}<br>`).join("")}
+  `;
+}
+
+async function submitQuiz(){
+  try {
+
+    let answers=[];
+
+    for(let i=0;i<20;i++){
+      let v=document.querySelector(`input[name=q${i}]:checked`);
+      if(!v){
+        alert("Answer all!");
+        return;
+      }
+      answers.push(v.value);
+    }
+
+    let p=document.querySelector("input[name=p]:checked");
+    let l=document.querySelector("input[name=l]:checked");
+
+    if(!p || !l){
+      alert("Select preferences!");
+      return;
+    }
+
+    await db.collection("users").doc(currentUser).set({
+      answers: answers,
+      gender: currentGender
+    });
+
+    let snap = await db.collection("users").get();
+
+    let best=null, bestScore=-1;
+
+    snap.forEach(doc=>{
+      let name=doc.id;
+      let data=doc.data();
+
+      if(name===currentUser) return;
+      if(data.gender===currentGender) return;
+
+      let score=0;
+
+      for(let i=0;i<20;i++){
+        if(answers[i]==data.answers[i]) score++;
+      }
+
+      if(name===p.value) score+=5;
+      if(name===l.value) score+=3;
+
+      if(score>bestScore){
+        bestScore=score;
+        best=name;
+      }
+    });
+
+    document.getElementById("quizBox").style.display="none";
+    document.getElementById("resultBox").style.display="block";
+
+    document.getElementById("result").innerText =
+      best ? "Match: "+best : "No match yet";
+
+  } catch(e){
+    alert("ERROR: "+e.message);
+    console.error(e);
+  }
+}
+
+</script>
+
+</body>
+</html>
